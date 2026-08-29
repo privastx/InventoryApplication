@@ -1,86 +1,78 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
 using System.Windows.Forms;
+using InventoryApplication.Core.Models;
+using InventoryApplication.Core.Services;
 
 namespace InventoryApplication
 {
     public partial class CreateOrders : Form
     {
+        private readonly ICustomerService _customerService;
+        private readonly IInventoryService _inventoryService;
+        private readonly IOrderService _orderService;
+        private readonly ISalesService _salesService;
+        DataTable customersDT = new DataTable("Customers");
+        DataTable productsDT = new DataTable("Products");
+        DataTable orderDT = new DataTable("OrderItems");
+        public int newID;
+
         public CreateOrders()
         {
             InitializeComponent();
+            _customerService = new CustomerService();
+            _inventoryService = new InventoryService();
+            _salesService = new SalesService();
+            _orderService = new OrderService(_salesService);
+
+            orderDT.Columns.Add("ProductID");
+            orderDT.Columns.Add("ProductName");
+            orderDT.Columns.Add("ProductPrice");
+            orderDT.Columns.Add("Quantity");
+
+            customersDT.Columns.Add("CustomerID", typeof(int));
+            customersDT.Columns.Add("FirstName", typeof(string));
+            customersDT.Columns.Add("LastName", typeof(string));
+            customersDT.Columns.Add("Phone", typeof(string));
+            customersDT.Columns.Add("Email", typeof(string));
+            customersDT.Columns.Add("City", typeof(string));
+            customersDT.Columns.Add("Address", typeof(string));
+            customersDT.Columns.Add("Balance", typeof(decimal));
+
+            productsDT.Columns.Add("ProductID", typeof(int));
+            productsDT.Columns.Add("ProductName", typeof(string));
+            productsDT.Columns.Add("ProductPrice", typeof(decimal));
+            productsDT.Columns.Add("ProductQuantity", typeof(int));
+            productsDT.Columns.Add("CategoryName", typeof(string));
         }
 
-        DataTable customersDT = new DataTable("Customers");
-        DataTable productsDT = new DataTable("Products");
-        public int newID;
-
-        // Load Customer Data
-        private void loadCustomerDataFromDB()
+        private async void Orders_Form_Load(object sender, EventArgs e)
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            await loadCustomerDataFromDB();
+            await loadProductsFromDB();
+        }
+
+        private async Task loadCustomerDataFromDB()
+        {
+            customersDT.Clear();
+            var customers = await _customerService.GetCustomersAsync();
+            foreach (var c in customers)
             {
-                String query = "SELECT * FROM customers";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(customersDT);
-                        dataGridCustomers.DataSource = customersDT;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading users from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
+                customersDT.Rows.Add(c.CustomerID, c.FirstName, c.LastName, c.Phone, c.Email, c.City, c.Address, c.Balance);
             }
+            dataGridCustomers.DataSource = customersDT;
         }
 
-        // Load Products
-        private void loadProductsFromDB()
+        private async Task loadProductsFromDB()
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            productsDT.Clear();
+            var products = await _inventoryService.GetProductsAsync();
+            foreach (var p in products)
             {
-                String query = "SELECT * FROM products";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(productsDT);
-                        dataGridProducts.DataSource = productsDT;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading users from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
+                productsDT.Rows.Add(p.ProductID, p.ProductName, p.ProductPrice, p.ProductQuantity, p.CategoryName);
             }
+            dataGridProducts.DataSource = productsDT;
         }
 
-        // Form Load Event
-        private void Orders_Form_Load(object sender, EventArgs e)
-        {
-            loadCustomerDataFromDB();
-            loadProductsFromDB();
-        }
-
-        // Selects entire row - Customers Table
         private void dataGridCustomers_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridCustomers.SelectedRows.Count == 1)
@@ -93,7 +85,6 @@ namespace InventoryApplication
             }
         }
 
-        // Selectes entire row - Products Table
         private void dataGridProducts_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridProducts.SelectedRows.Count == 1)
@@ -101,8 +92,6 @@ namespace InventoryApplication
                 txtProductID.Text = dataGridProducts.SelectedCells[0].Value.ToString();
                 txtProductName.Text = dataGridProducts.SelectedCells[1].Value.ToString();
                 txtProductPrice.Text = dataGridProducts.SelectedCells[2].Value.ToString();
-                //txtProductQuantity.Text = dataGridProducts.SelectedCells[3].Value.ToString();
-                //comboCategories.Text = dataGridProducts.SelectedCells[4].Value.ToString();
             }
             else
             {
@@ -110,28 +99,22 @@ namespace InventoryApplication
             }
         }
 
-        // Calculates Total Amount in current order
         private void calculateTotalAmount()
         {
-            double price;
-            int quantity;
-            double totalAmount = 0;
-            foreach (DataGridViewRow row in dataGridOrder.Rows)
+            decimal totalAmount = 0;
+            foreach (DataRow row in orderDT.Rows)
             {
-                price = double.Parse(row.Cells[2].Value.ToString());
-                quantity = int.Parse(row.Cells[3].Value.ToString());
-                totalAmount += price * (double)quantity;
+                totalAmount += Convert.ToDecimal(row["ProductPrice"]) * Convert.ToInt32(row["Quantity"]);
             }
             txtTotalAmount.Text = totalAmount.ToString();
         }
 
-        // Button - Deletes Product from Order
         private void btnDelete_Click(object sender, EventArgs e)
         {
             if (dataGridOrder.SelectedRows.Count == 1)
             {
-                updateAfterProductDelete(dataGridOrder.SelectedCells[0].Value.ToString(), 
-                                         dataGridOrder.SelectedCells[3].Value.ToString());
+                updateAfterProductDelete(dataGridOrder.SelectedCells[0].Value.ToString(),
+ dataGridOrder.SelectedCells[3].Value.ToString());
                 dataGridOrder.Rows.RemoveAt(dataGridOrder.CurrentCell.RowIndex);
                 calculateTotalAmount();
             }
@@ -141,43 +124,39 @@ namespace InventoryApplication
             }
         }
 
-        // Updates product grid after product removed from order
         private void updateAfterProductDelete(string id, string qty)
         {
             int productID = int.Parse(id);
             int productQuantity = int.Parse(qty);
-            foreach (DataGridViewRow row in dataGridProducts.Rows)
+            foreach (DataRow row in productsDT.Rows)
             {
-                if (row.Cells[0].Value.ToString().Equals(id))
+                if (row[0].ToString().Equals(id))
                 {
-                    row.Cells[3].Value = int.Parse(row.Cells[3].Value.ToString()) + productQuantity;
+                    row[3] = Convert.ToInt32(row[3]) + productQuantity;
                 }
             }
         }
 
-        // Button - Adds Product to Order
         private void btnAdd_Click(object sender, EventArgs e)
         {
-
             if (validateProductQuantity())
             {
                 int result = validateOrder(txtProductID.Text);
                 if (result == -1)
                 {
-                    dataGridOrder.Rows.Add(txtProductID.Text, txtProductName.Text, txtProductPrice.Text, txtOrderQuantity.Text);
+                    orderDT.Rows.Add(txtProductID.Text, txtProductName.Text, txtProductPrice.Text, txtOrderQuantity.Text);
                     updateDateProductsGrid(int.Parse(txtOrderQuantity.Text));
                     calculateTotalAmount();
                 }
                 else
                 {
-                    string temp = dataGridOrder.Rows[result].Cells[3].Value.ToString();
+                    string temp = orderDT.Rows[result]["Quantity"].ToString();
                     int value = (int.Parse(temp) + int.Parse(txtOrderQuantity.Text));
                     if (validateProductQuantity2(int.Parse(txtOrderQuantity.Text)))
                     {
                         updateDateProductsGrid(int.Parse(txtOrderQuantity.Text));
-                        int gridValue = int.Parse(dataGridOrder.Rows[result].Cells[3].Value.ToString());
-                        dataGridOrder.Rows[result].Cells[3].Value = gridValue + int.Parse(txtOrderQuantity.Text);
-                        calculateTotalAmount();                      
+                        orderDT.Rows[result]["Quantity"] = Convert.ToInt32(orderDT.Rows[result]["Quantity"]) + int.Parse(txtOrderQuantity.Text);
+                        calculateTotalAmount();
                     }
                     else
                     {
@@ -191,18 +170,15 @@ namespace InventoryApplication
             }
         }
 
-        // Updates products grid when items are added to order
         private void updateDateProductsGrid(int value)
         {
-            int initialValue = int.Parse(dataGridProducts.SelectedCells[3].Value.ToString());
+            int initialValue = Convert.ToInt32(dataGridProducts.SelectedCells[3].Value.ToString());
             dataGridProducts.SelectedCells[3].Value = (initialValue - value);
         }
 
-        // Validates a duplicate product entry and the added quantities
         private Boolean validateProductQuantity2(int qtyAdd)
         {
-            //if (value <= int.Parse(dataGridProducts.SelectedCells[3].Value.ToString()))
-            if (qtyAdd <= int.Parse(dataGridProducts.SelectedCells[3].Value.ToString()))
+            if (qtyAdd <= Convert.ToInt32(dataGridProducts.SelectedCells[3].Value.ToString()))
             {
                 return true;
             }
@@ -210,14 +186,12 @@ namespace InventoryApplication
             {
                 return false;
             }
-
         }
 
-        // Validates quantity added is less than quantity in inventory
         private Boolean validateProductQuantity()
         {
             int.TryParse(txtOrderQuantity.Text, out int qty);
-            if (qty > int.Parse(dataGridProducts.SelectedCells[3].Value.ToString()) || qty <= 0)
+            if (qty > Convert.ToInt32(dataGridProducts.SelectedCells[3].Value.ToString()) || qty <= 0)
             {
                 return false;
             }
@@ -227,14 +201,12 @@ namespace InventoryApplication
             }
         }
 
-        // Validates Order Grid for Duplicate Entries
         private int validateOrder(string id)
         {
             int pos = -1;
-            for (int i = 0; i < dataGridOrder.Rows.Count; i++)
+            for (int i = 0; i < orderDT.Rows.Count; i++)
             {
-                //string value = dataGridOrder.Rows[i].Cells[0].Value.ToString();
-                if (id == dataGridOrder.Rows[i].Cells[0].Value.ToString())
+                if (id == orderDT.Rows[i]["ProductID"].ToString())
                 {
                     pos = i;
                 }
@@ -242,137 +214,98 @@ namespace InventoryApplication
             return pos;
         }
 
-        // Search Filter - Customers
         private void txtCustomerSearch_TextChanged(object sender, EventArgs e)
         {
             customersDT.DefaultView.RowFilter = string.Format("FirstName LIKE '%{0}%'", txtCustomerSearch.Text);
         }
 
-        // Search Filter - Products
         private void txtProductSeatch_TextChanged(object sender, EventArgs e)
         {
             productsDT.DefaultView.RowFilter = string.Format("ProductName LIKE '%{0}%'", txtProductSearch.Text);
         }
 
-        // Button - Inserts into Orders table
-        private void btnCreateOrder_Click(object sender, EventArgs e)
+        private async void btnCreateOrder_Click(object sender, EventArgs e)
         {
-           
             if (validOrder())
-            { 
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            {
+                try
                 {
-                    string query = "INSERT INTO orders(CustomerID, OrderDate, TotalAmount) VALUES(@CustomerID, @OrderDate, @TotalAmount); SELECT CAST(scope_identity() AS int)";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
+                    var order = new Order
                     {
-                        try
-                        {
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@CustomerID", int.Parse(txtCustomerID.Text));
-                            sqlCommand.Parameters.AddWithValue("@OrderDate", datePicker.Value.Date);
-                            sqlCommand.Parameters.AddWithValue("@TotalAmount", double.Parse(txtTotalAmount.Text));
-                            connection.Open();
-                            newID = (int)sqlCommand.ExecuteScalar();
-                            //MessageBox.Show("Successfully Created New Order");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR while creating new Order");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-                    }
-                    
+                        CustomerID = int.Parse(txtCustomerID.Text),
+                        OrderDate = datePicker.Value.Date,
+                        TotalAmount = decimal.Parse(txtTotalAmount.Text)
+                    };
+                    var created = await _orderService.CreateOrderAsync(order);
+                    newID = created.OrderID;
+
+                    await insertIntoSalesTable();
+                    await updateProductsAfterOrderCreation();
                 }
-                insertIntoSalesTable();
-                updateProductsAfterOrderCreation();
+                catch
+                {
+                    MessageBox.Show("ERROR while creating new Order");
+                }
             }
             else
             {
                 MessageBox.Show("Please select a CustomerID or add Products to order");
             }
-            
         }
 
-        // Grabs OrderID - Inserts into Sales Table
-        private void insertIntoSalesTable()
+        private async Task insertIntoSalesTable()
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            var sales = new List<Sale>();
+            foreach (DataRow row in orderDT.Rows)
             {
-                string query = "INSERT INTO sales(OrderID, FirstName, ProductName, Quantity, TotalPrice) VALUES(@OrderID, @FirstName, @ProductName, @Quantity, @TotalPrice)";
-                for (int i=0; i < dataGridOrder.Rows.Count; i++)
+                decimal price = Convert.ToDecimal(row["ProductPrice"]);
+                int qty = Convert.ToInt32(row["Quantity"]);
+                sales.Add(new Sale
                 {
-                    SqlCommand sqlCommand = new SqlCommand(query, connection);
-                    var p = dataGridOrder.Rows[i].Cells[2].Value;
-                    double price = Convert.ToDouble(p);
-                    var q = dataGridOrder.Rows[i].Cells[3].Value;
-                    int qty = Convert.ToInt32(q);
-                    sqlCommand.Parameters.AddWithValue("@OrderID", newID);
-                    sqlCommand.Parameters.AddWithValue("@FirstName", dataGridCustomers.SelectedCells[1].Value.ToString());
-                    sqlCommand.Parameters.AddWithValue("@ProductName", dataGridOrder.Rows[i].Cells[1].Value);
-                    sqlCommand.Parameters.AddWithValue("@Quantity", qty);
-                    sqlCommand.Parameters.AddWithValue("@TotalPrice", (double)qty * price);
-                    connection.Open();
-                    sqlCommand.ExecuteNonQuery();
-                    connection.Close();
-                }
-                
+                    FirstName = dataGridCustomers.SelectedCells[1].Value.ToString(),
+                    ProductName = row["ProductName"].ToString(),
+                    Quantity = qty,
+                    TotalPrice = qty * price
+                });
             }
+            await _salesService.CreateSalesFromOrderAsync(newID, sales);
         }
 
-        // Updates Product Table when Order is created
-        private void updateProductsAfterOrderCreation()
+        private async Task updateProductsAfterOrderCreation()
         {
-
             List<int> productID = new List<int>();
-            int ID;
-            for (int i=0; i<dataGridOrder.Rows.Count; i++)
+            List<int> productQty = new List<int>();
+
+            foreach (DataRow row in orderDT.Rows)
             {
-                ID = int.Parse(dataGridOrder.Rows[i].Cells[0].Value.ToString());
-                productID.Add(ID);
+                productID.Add(int.Parse(row["ProductID"].ToString()));
             }
 
-            List<int> productQty = new List<int>();
-            int qty;
-            for (int i=0; i<productID.Count; i++)
+            foreach (var id in productID)
             {
-                foreach (DataGridViewRow row in dataGridProducts.Rows)
+                foreach (DataRow row in productsDT.Rows)
                 {
-                    if (row.Cells[0].Value.ToString().Equals(productID[i].ToString()))
+                    if (row[0].ToString().Equals(id.ToString()))
                     {
-                        qty = int.Parse(row.Cells[3].Value.ToString());
-                        productQty.Add(qty);
+                        productQty.Add(Convert.ToInt32(row[3]));
                         break;
                     }
-
                 }
             }
-            
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+
+            for (int i = 0; i < productID.Count; i++)
             {
-                string query = "UPDATE products SET ProductQuantity=@ProductQuantity WHERE ProductID=@ProductID";
-                for (int i=0; i<productID.Count; i++)
-                {
-                    SqlCommand sqlCommand = new SqlCommand(query, connection);                 
-                    sqlCommand.CommandType = CommandType.Text;
-                    sqlCommand.Parameters.AddWithValue("@ProductQuantity", productQty[i]);
-                    sqlCommand.Parameters.AddWithValue("@ProductID", productID[i]);
-                    connection.Open();
-                    sqlCommand.ExecuteNonQuery();
-                    connection.Close();
-
-                }
-                MessageBox.Show("Successfully Created New Order");
+                await _salesService.UpdateProductQuantityAsync(productID[i], productQty[i]);
             }
+
+            MessageBox.Show("Successfully Created New Order");
             dataGridOrder.Rows.Clear();
+            orderDT.Clear();
         }
 
-        // Validation of fields
         private Boolean validOrder()
         {
-            if (txtCustomerID.Text != "" && dataGridOrder.Rows.Count != 0 && txtTotalAmount.Text != "")
+            if (txtCustomerID.Text != "" && orderDT.Rows.Count != 0 && txtTotalAmount.Text != "")
             {
                 return true;
             }
@@ -381,6 +314,5 @@ namespace InventoryApplication
                 return false;
             }
         }
-
     }
 }

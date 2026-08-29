@@ -1,56 +1,46 @@
-﻿using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Windows.Forms;
+using InventoryApplication.Core.Models;
+using InventoryApplication.Core.Services;
 
 namespace InventoryApplication
 {
     public partial class Customers : Form
     {
+        private readonly ICustomerService _customerService;
+        DataTable customersDataTable = new DataTable("Customers");
+
         public Customers()
         {
             InitializeComponent();
+            _customerService = new CustomerService();
+            customersDataTable.Columns.Add("CustomerID", typeof(int));
+            customersDataTable.Columns.Add("FirstName", typeof(string));
+            customersDataTable.Columns.Add("LastName", typeof(string));
+            customersDataTable.Columns.Add("Phone", typeof(string));
+            customersDataTable.Columns.Add("Email", typeof(string));
+            customersDataTable.Columns.Add("City", typeof(string));
+            customersDataTable.Columns.Add("Address", typeof(string));
+            customersDataTable.Columns.Add("Balance", typeof(decimal));
             loadCustomerDataFromDB();
         }
 
-        DataTable customersDataTable = new DataTable("Customers");
-
-        // Load Customer Data
-        private void loadCustomerDataFromDB()
-        {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
-            {
-                String query = "SELECT * FROM customers";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(customersDataTable);
-                        dataGridCustomers.DataSource = customersDataTable;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading users from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
-            }
-        }
-
-        // Refresh
-        private void btnRefreshCustomers_Click(object sender, EventArgs e)
+        private async void loadCustomerDataFromDB()
         {
             customersDataTable.Clear();
+            var customers = await _customerService.GetCustomersAsync();
+            foreach (var cust in customers)
+            {
+                customersDataTable.Rows.Add(cust.CustomerID, cust.FirstName, cust.LastName, cust.Phone, cust.Email, cust.City, cust.Address, cust.Balance);
+            }
+            dataGridCustomers.DataSource = customersDataTable;
+        }
+
+        private void btnRefreshCustomers_Click(object sender, EventArgs e)
+        {
             loadCustomerDataFromDB();
         }
 
-        // Selects All Row Values - Fills Fields
         private void dataGridCustomers_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridCustomers.SelectedRows.Count == 1)
@@ -70,7 +60,6 @@ namespace InventoryApplication
             }
         }
 
-        // Validate Customer
         private Boolean validCustomer()
         {
             if (txtCustomerFirstName.Text != "" && txtCustomerPhone.Text != "" && txtCustomerLastName.Text != "" && txtCustomerEmail.Text != "" && txtCustomerCity.Text != "" && txtCustomerAddress.Text != "" && txtCustomerBalance.Text != "")
@@ -83,7 +72,6 @@ namespace InventoryApplication
             }
         }
 
-        // Clear Fields
         private void btnClearFields_Click(object sender, EventArgs e)
         {
             txtCustomerID.Text = "";
@@ -97,42 +85,30 @@ namespace InventoryApplication
             txtCustomerSearch.Text = "";
         }
 
-        // CREATE
-        private void btnCreateNewCustomer_Click(object sender, EventArgs e)
+private async void btnCreateNewCustomer_Click(object sender, EventArgs e)
         {
             if (validCustomer())
             {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                try
                 {
-                    String query = "INSERT INTO customers(FirstName, LastName, Phone, Email, City, Address, Balance) VALUES(@FirstName, @LastName, @Phone, @Email, @City, @Address, @Balance)";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
+                    var customer = new Customer
                     {
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@FirstName", txtCustomerFirstName.Text);
-                            sqlCommand.Parameters.AddWithValue("@LastName", txtCustomerLastName.Text);
-                            sqlCommand.Parameters.AddWithValue("@Phone", txtCustomerPhone.Text);
-                            sqlCommand.Parameters.AddWithValue("@Email", txtCustomerEmail.Text);
-                            sqlCommand.Parameters.AddWithValue("@City", txtCustomerCity.Text);
-                            sqlCommand.Parameters.AddWithValue("@Address", txtCustomerAddress.Text);
-                            sqlCommand.Parameters.AddWithValue("@Balance", double.Parse(txtCustomerBalance.Text));
-                            sqlCommand.ExecuteNonQuery();
-                            customersDataTable.Clear();
-                            loadCustomerDataFromDB();
-                            MessageBox.Show("Successfully Added New Customer");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR while creating customer");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-
-                    }
+                        FirstName = txtCustomerFirstName.Text,
+                        LastName = txtCustomerLastName.Text,
+                        Phone = txtCustomerPhone.Text,
+                        Email = txtCustomerEmail.Text,
+                        City = txtCustomerCity.Text,
+                        Address = txtCustomerAddress.Text,
+                        Balance = decimal.Parse(txtCustomerBalance.Text)
+                    };
+                    await _customerService.CreateCustomerAsync(customer);
+                    customersDataTable.Clear();
+                    loadCustomerDataFromDB();
+                    MessageBox.Show("Successfully Added New Customer");
+                }
+                catch
+                {
+                    MessageBox.Show("ERROR while creating customer");
                 }
             }
             else
@@ -141,43 +117,31 @@ namespace InventoryApplication
             }
         }
 
-        // UPDATE
-        private void btnUpdateCustomer_Click(object sender, EventArgs e)
+        private async void btnUpdateCustomer_Click(object sender, EventArgs e)
         {
             if (validCustomer())
             {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                try
                 {
-                    String query = "UPDATE customers SET FirstName=@FirstName, LastName=@LastName, Phone=@Phone, Email=@Email, City=@City, Address=@Address, Balance=@Balance WHERE CustomerID=@CustomerID";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
+                    var customer = new Customer
                     {
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@FirstName", txtCustomerFirstName.Text);
-                            sqlCommand.Parameters.AddWithValue("@LastName", txtCustomerLastName.Text);
-                            sqlCommand.Parameters.AddWithValue("@Phone", txtCustomerPhone.Text);
-                            sqlCommand.Parameters.AddWithValue("@Email", txtCustomerEmail.Text);
-                            sqlCommand.Parameters.AddWithValue("@City", txtCustomerCity.Text);
-                            sqlCommand.Parameters.AddWithValue("@Address", txtCustomerAddress.Text);
-                            sqlCommand.Parameters.AddWithValue("@Balance", double.Parse(txtCustomerBalance.Text));
-                            sqlCommand.Parameters.AddWithValue("@CustomerID", int.Parse(txtCustomerID.Text));
-                            sqlCommand.ExecuteNonQuery();
-                            customersDataTable.Clear();
-                            loadCustomerDataFromDB();
-                            MessageBox.Show("Successfully Updated Customer");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR while updating customer");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-
-                    }
+                        CustomerID = int.Parse(txtCustomerID.Text),
+                        FirstName = txtCustomerFirstName.Text,
+                        LastName = txtCustomerLastName.Text,
+                        Phone = txtCustomerPhone.Text,
+                        Email = txtCustomerEmail.Text,
+                        City = txtCustomerCity.Text,
+                        Address = txtCustomerAddress.Text,
+                        Balance = decimal.Parse(txtCustomerBalance.Text)
+                    };
+                    await _customerService.UpdateCustomerAsync(customer);
+                    customersDataTable.Clear();
+                    loadCustomerDataFromDB();
+                    MessageBox.Show("Successfully Updated Customer");
+                }
+                catch
+                {
+                    MessageBox.Show("ERROR while updating customer");
                 }
             }
             else
@@ -186,54 +150,31 @@ namespace InventoryApplication
             }
         }
 
-        // DELETE
-        private void btnDeleteCustomer_Click(object sender, EventArgs e)
+        private async void btnDeleteCustomer_Click(object sender, EventArgs e)
         {
             if (validCustomer())
             {
                 DialogResult dialogResult = MessageBox.Show("Are you sure you want to delete this customer?", "Warning", MessageBoxButtons.YesNo);
                 if (dialogResult == DialogResult.Yes)
                 {
-                    using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                    try
                     {
-                        String query = "DELETE FROM customers WHERE CustomerID=@CustomerID";
-                        using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                        {
-                            try
-                            {
-                                connection.Open();
-                                sqlCommand.CommandType = CommandType.Text;
-                                sqlCommand.Parameters.AddWithValue("@CustomerID", int.Parse(txtCustomerID.Text));
-                                sqlCommand.ExecuteNonQuery();
-                                customersDataTable.Clear();
-                                loadCustomerDataFromDB();
-                                MessageBox.Show("Successfully Deleted Customer");
-                            }
-                            catch
-                            {
-                                MessageBox.Show("ERROR while deleting");
-
-                            }
-                            finally
-                            {
-                                connection.Close();
-                            }
-
-                        }
+                        await _customerService.DeleteCustomerAsync(int.Parse(txtCustomerID.Text));
+                        customersDataTable.Clear();
+                        loadCustomerDataFromDB();
+                        MessageBox.Show("Successfully Deleted Customer");
                     }
-                }
-                else if (dialogResult == DialogResult.No)
-                {
-
+                    catch
+                    {
+                        MessageBox.Show("ERROR while deleting");
+                    }
                 }
             }
         }
 
-        // Search Filter - Customers
         private void txtCustomerSearch_TextChanged(object sender, EventArgs e)
         {
             customersDataTable.DefaultView.RowFilter = string.Format("FirstName LIKE '%{0}%'", txtCustomerSearch.Text);
         }
-
     }
 }

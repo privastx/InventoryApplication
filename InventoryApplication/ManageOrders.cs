@@ -1,89 +1,65 @@
-﻿using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Windows.Forms;
+using InventoryApplication.Core.Services;
 
 namespace InventoryApplication
 {
     public partial class ManageOrders : Form
     {
-        public ManageOrders()
-        {
-            InitializeComponent();
-        }
-
+        private readonly IOrderService _orderService;
+        private readonly ISalesService _salesService;
         DataTable ordersDataTable = new DataTable("Orders");
         DataTable salesDataTable = new DataTable("Sales");
 
-        // Form Load Event
-        private void ManageOrders_Load(object sender, EventArgs e)
+        public ManageOrders()
         {
-            loadOrdersFromDatabase();
-            loadSalesFromDatabase();
+            InitializeComponent();
+            _orderService = new OrderService(_salesService);
+            _salesService = new SalesService();
+            ordersDataTable.Columns.Add("OrderID", typeof(int));
+            ordersDataTable.Columns.Add("CustomerID", typeof(int));
+            ordersDataTable.Columns.Add("OrderDate", typeof(DateTime));
+            ordersDataTable.Columns.Add("TotalAmount", typeof(decimal));
+            salesDataTable.Columns.Add("SaleID", typeof(int));
+            salesDataTable.Columns.Add("OrderID", typeof(int));
+            salesDataTable.Columns.Add("FirstName", typeof(string));
+            salesDataTable.Columns.Add("ProductName", typeof(string));
+            salesDataTable.Columns.Add("Quantity", typeof(int));
+            salesDataTable.Columns.Add("TotalPrice", typeof(decimal));
         }
 
-        // Loads Order data from database and fills datatable
-        private void loadOrdersFromDatabase()
+        private async void ManageOrders_Load(object sender, EventArgs e)
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            await loadOrdersFromDatabase();
+            await loadSalesFromDatabase();
+        }
+
+        private async Task loadOrdersFromDatabase()
+        {
+            ordersDataTable.Clear();
+            var orders = await _orderService.GetOrdersAsync();
+            foreach (var o in orders)
             {
-                String query = "SELECT * FROM orders";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(ordersDataTable);
-                        dataGridOrders.DataSource = ordersDataTable;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading orders from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
+                ordersDataTable.Rows.Add(o.OrderID, o.CustomerID, o.OrderDate, o.TotalAmount);
             }
+            dataGridOrders.DataSource = ordersDataTable;
         }
 
-        // Loads Sales data from database and fills datatable
-        private void loadSalesFromDatabase()
+        private async Task loadSalesFromDatabase()
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            salesDataTable.Clear();
+            var sales = await _salesService.GetSalesAsync();
+            foreach (var s in sales)
             {
-                String query = "SELECT * FROM sales";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(salesDataTable);
-                        dataGridSales.DataSource = salesDataTable;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading orders from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
+                salesDataTable.Rows.Add(s.SaleID, s.OrderID, s.FirstName, s.ProductName, s.Quantity, s.TotalPrice);
             }
+            dataGridSales.DataSource = salesDataTable;
         }
 
-        // Selects OrderID and fills text field
         private void dataGridOrders_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridOrders.SelectedRows.Count == 1)
             {
-                //txtSearchFirstNames.Text = dataGridOrders.SelectedCells[0].Value.ToString();
             }
             else
             {
@@ -91,18 +67,14 @@ namespace InventoryApplication
             }
         }
 
-        // Search - OrderID in Orders Table
         private void txtOrderID_TextChanged(object sender, EventArgs e)
         {
             salesDataTable.DefaultView.RowFilter = string.Format("convert(OrderID, 'System.String') LIKE '%{0}%'", txtSearchOrderIDs.Text);
-            //salesDataTable.DefaultView.RowFilter = string.Format("FirstName LIKE '%{0}%'", txtSearchFirstName.Text);
         }
 
-        // Search - OrderID in Sales Table
         private void txtSearchOrderID_TextChanged(object sender, EventArgs e)
         {
             ordersDataTable.DefaultView.RowFilter = string.Format("convert(OrderID, 'System.String') LIKE '%{0}%'", txtSearchOrderID.Text);
-            //DV.RowFilter = string.Format("convert(JobNumber, 'System.String') Like '%{0}%' ", textBox1.Text);
         }
     }
 }

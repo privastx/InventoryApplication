@@ -1,55 +1,35 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Data.SqlClient;
+using InventoryApplication.Core.Models;
+using InventoryApplication.Core.Services;
 
 namespace InventoryApplication
 {
     public partial class Categories : Form
     {
+        private readonly ICategoryService _categoryService;
+        DataTable categoriesDataTable = new DataTable("Categories");
+
         public Categories()
         {
             InitializeComponent();
+            _categoryService = new CategoryService();
+            categoriesDataTable.Columns.Add("CategoryID", typeof(int));
+            categoriesDataTable.Columns.Add("CategoryName", typeof(string));
             loadCategoriesFromDB();
         }
 
-        DataTable categoriesDataTable = new DataTable("Categories");
-
-        // Load Category Data From Database
-        private void loadCategoriesFromDB()
+        private async void loadCategoriesFromDB()
         {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+            categoriesDataTable.Clear();
+            var categories = await _categoryService.GetCategoriesAsync();
+            foreach (var cat in categories)
             {
-                String query = "SELECT * FROM categories";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(categoriesDataTable);
-                        dataGridCategories.DataSource = categoriesDataTable;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading categories from database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
+                categoriesDataTable.Rows.Add(cat.CategoryID, cat.CategoryName);
             }
+            dataGridCategories.DataSource = categoriesDataTable;
         }
 
-        // Selects All Row Values - Fills Fields
         private void dataGridCategories_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridCategories.SelectedRows.Count == 1)
@@ -63,7 +43,6 @@ namespace InventoryApplication
             }
         }
 
-        // Clear Data Fields
         private void btnClearFields_Click(object sender, EventArgs e)
         {
             txtCategoryID.Text = "";
@@ -71,14 +50,79 @@ namespace InventoryApplication
             txtCategorySearch.Text = "";
         }
 
-        // Refresh Categories
         private void btnRefreshCategories_Click(object sender, EventArgs e)
         {
-            categoriesDataTable.Clear();
             loadCategoriesFromDB();
         }
 
-        // Validate Category
+        private async void btnAddNewCategory_Click(object sender, EventArgs e)
+        {
+            if (txtCategoryName.Text != "")
+            {
+                try
+                {
+                    var category = new Category { CategoryName = txtCategoryName.Text };
+                    await _categoryService.CreateCategoryAsync(category);
+                    categoriesDataTable.Clear();
+                    loadCategoriesFromDB();
+                    MessageBox.Show("Successfully Added New Category");
+                }
+                catch
+                {
+                    MessageBox.Show("ERROR while adding category");
+                }
+            }
+        }
+
+        private async void btnUpdateCategory_Click(object sender, EventArgs e)
+        {
+            if (validateCategory())
+            {
+                try
+                {
+                    var category = new Category
+                    {
+                        CategoryID = int.Parse(txtCategoryID.Text),
+                        CategoryName = txtCategoryName.Text
+                    };
+                    await _categoryService.UpdateCategoryAsync(category);
+                    categoriesDataTable.Clear();
+                    loadCategoriesFromDB();
+                    MessageBox.Show("Successfully Updated a Category");
+                }
+                catch
+                {
+                    MessageBox.Show("ERROR while updating category");
+                }
+            }
+            else
+            {
+                MessageBox.Show("Invalid fields");
+            }
+        }
+
+        private async void btnDeleteCategory_Click(object sender, EventArgs e)
+        {
+            if (validateCategory())
+            {
+                DialogResult dialogResult = MessageBox.Show("Are you sure you want to delete this category?", "Warning", MessageBoxButtons.YesNo);
+                if (dialogResult == DialogResult.Yes)
+                {
+                    try
+                    {
+                        await _categoryService.DeleteCategoryAsync(int.Parse(txtCategoryID.Text));
+                        categoriesDataTable.Clear();
+                        loadCategoriesFromDB();
+                        MessageBox.Show("Successfully Deleted a Category");
+                    }
+                    catch
+                    {
+                        MessageBox.Show("ERROR while deleting category");
+                    }
+                }
+            }
+        }
+
         private Boolean validateCategory()
         {
             if (txtCategoryID.Text != "" && txtCategoryName.Text != "")
@@ -91,126 +135,9 @@ namespace InventoryApplication
             }
         }
 
-        // CREATE
-        private void btnAddNewCategory_Click(object sender, EventArgs e)
-        {
-            if (txtCategoryName.Text != "")
-            {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
-                {
-                    String query = "INSERT INTO categories(CategoryName) VALUES(@CategoryName)";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                    {
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@CategoryName", txtCategoryName.Text);
-                            sqlCommand.ExecuteNonQuery();
-                            categoriesDataTable.Clear();
-                            loadCategoriesFromDB();
-                            MessageBox.Show("Successfully Added New Category");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR while loading categories from database");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-
-                    }
-                }
-            }
-        }
-
-        // UPDATE
-        private void btnUpdateCategory_Click(object sender, EventArgs e)
-        {
-            if (validateCategory())
-            {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
-                {
-                    String query = "UPDATE categories SET CategoryName=@CategoryName WHERE CategoryID=@CategoryID";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                    {
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@CategoryName", txtCategoryName.Text);
-                            sqlCommand.Parameters.AddWithValue("@CategoryID", int.Parse(txtCategoryID.Text));
-                            sqlCommand.ExecuteNonQuery();
-                            categoriesDataTable.Clear();
-                            loadCategoriesFromDB();
-                            MessageBox.Show("Successfully Updated a Category");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR while loading users from database");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-
-                    }
-                }
-            }
-            else
-            {
-                MessageBox.Show("Invalid fields");
-            }
-        }
-
-        // DELETE
-        private void btnDeleteCategory_Click(object sender, EventArgs e)
-        {
-            if (validateCategory())
-            {
-                DialogResult dialogResult = MessageBox.Show("Are you sure you want to delete this product?", "Warning", MessageBoxButtons.YesNo);
-                if (dialogResult == DialogResult.Yes)
-                {
-                    using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
-                    {
-                        String query = "DELETE FROM categories WHERE CategoryID=@CategoryID";
-                        using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                        {
-                            try
-                            {
-                                connection.Open();
-                                sqlCommand.CommandType = CommandType.Text;
-                                sqlCommand.Parameters.AddWithValue("@CategoryID", int.Parse(txtCategoryID.Text));
-                                sqlCommand.ExecuteNonQuery();
-                                categoriesDataTable.Clear();
-                                loadCategoriesFromDB();
-                                MessageBox.Show("Successfully Deleted a Category");
-                            }
-                            catch
-                            {
-                                MessageBox.Show("ERROR while loading users from database");
-                            }
-                            finally
-                            {
-                                connection.Close();
-                            }
-
-                        }
-                    }
-                }
-                else if (dialogResult == DialogResult.No)
-                {
-
-                }
-            }
-        }
-
-        // Search Filter
         private void txtCategorySearch_TextChanged(object sender, EventArgs e)
         {
             categoriesDataTable.DefaultView.RowFilter = string.Format("CategoryName LIKE '%{0}%'", txtCategorySearch.Text);
         }
-
     }
 }

@@ -1,20 +1,24 @@
-﻿using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Windows.Forms;
+using InventoryApplication.Core.Services;
 
 namespace InventoryApplication
 {
     public partial class Users : Form
     {
+        private readonly IUserService _userService;
+        private DataTable userDataTable = new DataTable("User");
+
         public Users()
         {
             InitializeComponent();
+            _userService = new UserService();
+            userDataTable.Columns.Add("UserID", typeof(int));
+            userDataTable.Columns.Add("LoginName", typeof(string));
+            userDataTable.Columns.Add("FirstName", typeof(string));
+            userDataTable.Columns.Add("LastName", typeof(string));
         }
 
-        private DataTable userDataTable = new DataTable("User");
-
-        // Clear All Fields
         private void clearFields()
         {
             txtFirstName.Text = "";
@@ -25,54 +29,32 @@ namespace InventoryApplication
             txtUserSearch.Text = "";
         }
 
-        // Load User Data From Database
-        private void loadUserDataFromDB()
-        {
-            using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
-            {
-                string query = "SELECT DISTINCT UserID, LoginName, FirstName, LastName FROM [dbo].[Users]";
-                using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                {
-                    try
-                    {
-                        connection.Open();
-                        SqlDataAdapter adapter = new SqlDataAdapter(sqlCommand);
-                        adapter.Fill(userDataTable);
-                        dataGridUser.DataSource = userDataTable;
-                    }
-                    catch
-                    {
-                        MessageBox.Show("ERROR while loading User data from Database");
-                    }
-                    finally
-                    {
-                        connection.Close();
-                    }
-
-                }
-            }
-        }
-
-        // Form Loading Event
-        private void User_Load(object sender, EventArgs e)
-        {
-            loadUserDataFromDB();
-        }
-
-        // Refresh
-        private void btnRefreshUsers_Click(object sender, EventArgs e)
+        private async void loadUserDataFromDB()
         {
             userDataTable.Clear();
+            var users = await _userService.GetUsersAsync();
+            foreach (var user in users)
+            {
+                userDataTable.Rows.Add(user.UserID, user.LoginName, user.FirstName, user.LastName);
+            }
+            dataGridUser.DataSource = userDataTable;
+        }
+
+        private async void User_Load(object sender, EventArgs e)
+        {
             loadUserDataFromDB();
         }
 
-        // Clear All Fields
+        private void btnRefreshUsers_Click(object sender, EventArgs e)
+        {
+            loadUserDataFromDB();
+        }
+
         private void btnClearFields_Click(object sender, EventArgs e)
         {
             clearFields();
         }
 
-        // Selects All Row Values - Fills Fields
         private void dataGridUser_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dataGridUser.SelectedRows.Count == 1)
@@ -81,7 +63,6 @@ namespace InventoryApplication
                 txtLoginName.Text = dataGridUser.SelectedCells[1].Value.ToString();
                 txtFirstName.Text = dataGridUser.SelectedCells[2].Value.ToString();
                 txtLastName.Text = dataGridUser.SelectedCells[3].Value.ToString();
-                //txtPassword.Text = dataGridUser.SelectedCells[4].Value.ToString();
             }
             else
             {
@@ -89,7 +70,6 @@ namespace InventoryApplication
             }
         }
 
-        // Validate User
         private Boolean validateUser()
         {
             if (txtUserID.Text != "" && txtFirstName.Text != "" && txtLastName.Text != "" && txtLoginName.Text != "")
@@ -102,95 +82,55 @@ namespace InventoryApplication
             }
         }
 
-        // CREATE
-        private void btnCreateNewUser_Click(object sender, EventArgs e)
+        private Boolean validateUserForCreate()
         {
-            if (validateUser() && txtPassword.Text != "")
+            if (txtFirstName.Text != "" && txtLastName.Text != "" && txtLoginName.Text != "")
             {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        private async void btnCreateNewUser_Click(object sender, EventArgs e)
+        {
+            if (validateUserForCreate() && txtPassword.Text != "")
+            {
+                try
                 {
-                    // Create a SqlCommand, and identify it as a stored procedure.
-                    using (SqlCommand sqlCommand = new SqlCommand("dbo.uspAddUser", connection))
-                    {
-                        sqlCommand.CommandType = CommandType.StoredProcedure;
-
-                        // LoginName
-                        sqlCommand.Parameters.Add(new SqlParameter("@pLogin", SqlDbType.NVarChar, 50));
-                        sqlCommand.Parameters["@pLogin"].Value = txtLoginName.Text;
-
-                        // Password
-                        sqlCommand.Parameters.Add(new SqlParameter("@pPassword", SqlDbType.NVarChar, 50));
-                        sqlCommand.Parameters["@pPassword"].Value = txtPassword.Text;
-
-                        // First Name
-                        sqlCommand.Parameters.Add(new SqlParameter("@pFirstName", SqlDbType.NVarChar, 40));
-                        sqlCommand.Parameters["@pFirstName"].Value = txtFirstName.Text;
-
-                        // Last Name
-                        sqlCommand.Parameters.Add(new SqlParameter("@pLastName", SqlDbType.NVarChar, 40));
-                        sqlCommand.Parameters["@pLastName"].Value = txtLastName.Text;
-
-                        // Add the OUTPUT parameter.
-                        sqlCommand.Parameters.Add(new SqlParameter("@responseMessage", SqlDbType.NVarChar, 250));
-                        sqlCommand.Parameters["@responseMessage"].Direction = ParameterDirection.Output;
-
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.ExecuteNonQuery();
-                            var response = sqlCommand.Parameters["@responseMessage"].Value;
-                            string responseMessage = response.ToString();
-                            clearFields();
-                            userDataTable.Clear();
-                            loadUserDataFromDB();
-                            MessageBox.Show(responseMessage);
-                        }
-                        catch
-                        {
-                            MessageBox.Show("There was an error some where :(");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-                    }
+                    var response = await _userService.CreateUserAsync(txtLoginName.Text, txtPassword.Text, txtFirstName.Text, txtLastName.Text);
+                    clearFields();
+                    userDataTable.Clear();
+                    loadUserDataFromDB();
+                    MessageBox.Show(response);
+                }
+                catch
+                {
+                    MessageBox.Show("There was an error somewhere :(");
                 }
             }
         }
 
-        // UPDATE - USER INFO
-        private void btnUpdateUserInfo_Click(object sender, EventArgs e)
+        private async void btnUpdateUserInfo_Click(object sender, EventArgs e)
         {
             if (validateUser() && txtPassword.Text == "")
             {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                try
                 {
-                    string query = "UPDATE [dbo].[Users] SET LoginName=@LoginName, FirstName=@FirstName, LastName=@LastName WHERE UserID=@UserID";
-                    using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                    {
-                        try
-                        {
-                            connection.Open();
-                            sqlCommand.CommandType = CommandType.Text;
-                            sqlCommand.Parameters.AddWithValue("@LoginName", txtLoginName.Text);
-                            sqlCommand.Parameters.AddWithValue("@FirstName", txtFirstName.Text);
-                            sqlCommand.Parameters.AddWithValue("@LastName", txtLastName.Text);
-                            sqlCommand.Parameters.AddWithValue("@UserID", int.Parse(txtUserID.Text));
-                            sqlCommand.ExecuteNonQuery();
-                            userDataTable.Clear();
-                            loadUserDataFromDB();
-                            MessageBox.Show("Successfully Updated User Info");
-                        }
-                        catch
-                        {
-                            MessageBox.Show("ERROR");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-
-                    }
+                    await _userService.UpdateUserInfoAsync(
+                        int.Parse(txtUserID.Text),
+                        txtLoginName.Text,
+                        txtFirstName.Text,
+                        txtLastName.Text);
+                    userDataTable.Clear();
+                    loadUserDataFromDB();
+                    MessageBox.Show("Successfully Updated User Info");
+                }
+                catch
+                {
+                    MessageBox.Show("ERROR");
                 }
             }
             else
@@ -199,49 +139,19 @@ namespace InventoryApplication
             }
         }
 
-        // UPDATE - USER PASSWORD
-        private void btnUpdateUserPassword_Click(object sender, EventArgs e)
+        private async void btnUpdateUserPassword_Click(object sender, EventArgs e)
         {
             if (validateUser() && txtPassword.Text != "")
             {
-                using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                try
                 {
-                    // Create a SqlCommand, and identify it as a stored procedure.
-                    using (SqlCommand sqlCommand = new SqlCommand("dbo.uspUpdateUser", connection))
-                    {
-                        sqlCommand.CommandType = CommandType.StoredProcedure;
-
-                        // User ID
-                        sqlCommand.Parameters.Add(new SqlParameter("@pUserID", SqlDbType.Int));
-                        sqlCommand.Parameters["@pUserID"].Value = int.Parse(txtUserID.Text);
-
-                        // Password
-                        sqlCommand.Parameters.Add(new SqlParameter("@pPassword", SqlDbType.NVarChar, 50));
-                        sqlCommand.Parameters["@pPassword"].Value = txtPassword.Text;
-
-                        // Add the OUTPUT parameter.
-                        sqlCommand.Parameters.Add(new SqlParameter("@responseMessage", SqlDbType.NVarChar, 250));
-                        sqlCommand.Parameters["@responseMessage"].Direction = ParameterDirection.Output;
-
-                        try
-                        {
-                            connection.Open();
-                            // Run the stored procedure.
-                            sqlCommand.ExecuteNonQuery();
-                            var response = sqlCommand.Parameters["@responseMessage"].Value;
-                            string responseMessage = response.ToString();
-                            clearFields();
-                            MessageBox.Show(responseMessage);
-                        }
-                        catch
-                        {
-                            MessageBox.Show("There was an error updating user password");
-                        }
-                        finally
-                        {
-                            connection.Close();
-                        }
-                    }
+                    var response = await _userService.UpdateUserPasswordAsync(int.Parse(txtUserID.Text), txtPassword.Text);
+                    clearFields();
+                    MessageBox.Show(response);
+                }
+                catch
+                {
+                    MessageBox.Show("There was an error updating user password");
                 }
             }
             else
@@ -250,46 +160,25 @@ namespace InventoryApplication
             }
         }
 
-        // DELETE
-        private void btnDeleteUser_Click(object sender, EventArgs e)
+        private async void btnDeleteUser_Click(object sender, EventArgs e)
         {
             if (validateUser())
             {
                 DialogResult dialogResult = MessageBox.Show("Are you sure you want to delete this User?", "Warning", MessageBoxButtons.YesNo);
                 if (dialogResult == DialogResult.Yes)
                 {
-                    using (SqlConnection connection = new SqlConnection(Properties.Settings.Default.connString))
+                    try
                     {
-                        string query = "DELETE FROM [dbo].[Users] WHERE UserID=@UserID";
-                        using (SqlCommand sqlCommand = new SqlCommand(query, connection))
-                        {
-                            try
-                            {
-                                connection.Open();
-                                sqlCommand.CommandType = CommandType.Text;
-                                sqlCommand.Parameters.AddWithValue("@UserID", int.Parse(txtUserID.Text));
-                                sqlCommand.ExecuteNonQuery();
-                                userDataTable.Clear();
-                                loadUserDataFromDB();
-                                MessageBox.Show("Successfully Deleted User");
-                            }
-                            catch
-                            {
-                                MessageBox.Show("ERROR while deleting from User table");
-                            }
-                            finally
-                            {
-                                connection.Close();
-                            }
-
-                        }
+                        await _userService.DeleteUserAsync(int.Parse(txtUserID.Text));
+                        userDataTable.Clear();
+                        loadUserDataFromDB();
+                        MessageBox.Show("Successfully Deleted User");
+                    }
+                    catch
+                    {
+                        MessageBox.Show("ERROR while deleting from User table");
                     }
                 }
-                else if (dialogResult == DialogResult.No)
-                {
-
-                }
-
             }
             else
             {
@@ -297,11 +186,9 @@ namespace InventoryApplication
             }
         }
 
-        // Search Filter
         private void txtUserSearch_TextChanged(object sender, EventArgs e)
         {
             userDataTable.DefaultView.RowFilter = string.Format("LoginName LIKE '{0}%'", txtUserSearch.Text);
         }
-
     }
 }
