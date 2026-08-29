@@ -2,11 +2,11 @@
 
 ## Phase 1: Project Structure
 
-- [] Add `InventoryApplication.Core` class library project (shared services)
-- [] Add `InventoryApplication.API` ASP.NET Core Web API project
-- [] Update `InventoryApplication.sln` to include new projects
-- [] Add project references: API → Core, WinForms → Core
-- [] Create folder structure:
+- [x] Add `InventoryApplication.Core` class library project (shared services)
+- [x] Add `InventoryApplication.API` ASP.NET Core Web API project
+- [x] Update `InventoryApplication.sln` to include new projects
+- [x] Add project references: API → Core, WinForms → Core
+- [x] Create folder structure:
   - `InventoryApplication.Core/Services/`
   - `InventoryApplication.Core/Models/` (or use shared DTOs)
   - `InventoryApplication.Core/Data/` (repository/data access)
@@ -15,150 +15,150 @@
 
 ## Phase 2: Extract Models / DTOs
 
-- [] Create `Product` model/DTO (ProductID, ProductName, ProductPrice, ProductQuantity, CategoryName)
-- [] Create `Category` model/DTO (CategoryID, CategoryName)
-- [] Create `Customer` model/DTO (CustomerID, FirstName, LastName, Phone, Email, City, Address, Balance)
-- [] Create `Order` model/DTO (OrderID, CustomerID, OrderDate, TotalAmount)
-- [] Create `Sale` model/DTO (SaleID, OrderID, FirstName, ProductName, Quantity, TotalPrice)
-- [] Create `User` model/DTO (UserID, LoginName, FirstName, LastName)
-- [] Create input DTOs for create/update operations (API request records)
+- [x] Create `Product` model/DTO (ProductID, ProductName, ProductPrice, ProductQuantity, CategoryName)
+- [x] Create `Category` model/DTO (CategoryID, CategoryName)
+- [x] Create `Customer` model/DTO (CustomerID, FirstName, LastName, Phone, Email, City, Address, Balance)
+- [x] Create `Order` model/DTO (OrderID, CustomerID, OrderDate, TotalAmount)
+- [x] Create `Sale` model/DTO (SaleID, OrderID, FirstName, ProductName, Quantity, TotalPrice)
+- [x] Create `User` model/DTO (UserID, LoginName, FirstName, LastName)
+- [x] Create input DTOs for create/update operations (API request records)
 
 ## Phase 3: Extract Data Access Layer
 
-- [] Create `Repository` base class for database connections
-- [] Extract connection string handling into shared configuration (Core project)
-- [] Implement raw SQL / Dapper queries for each table
-- [] Keep existing stored procedures (`uspLogin`, `uspAddUser`, `uspUpdateUser`) as-is for now
-- [] Create base repository with common CRUD patterns
+- [x] Create `Repository` base class for database connections
+- [x] Extract connection string handling into shared configuration (Core project)
+- [x] Implement raw SQL / Dapper queries for each table
+- [x] Keep existing stored procedures (`uspLogin`, `uspAddUser`, `uspUpdateUser`) as-is for now
+- [x] Create base repository with common CRUD patterns
 
 ## Phase 4: Extract Services from WinForms
 
 ### InventoryService
-- [] `GetProductsAsync()` — SELECT * FROM products
-- [] `GetProductsByNameAsync(string search)` — filtered search
-- [] `GetProductByIdAsync(int productId)` — single product lookup
-- [] `CreateProductAsync(Product product)` — INSERT
-- [] `UpdateProductAsync(Product product)` — UPDATE
-- [] `DeleteProductAsync(int productId)` — DELETE
+- [x] `GetProductsAsync()` — SELECT * FROM products
+- [x] `GetProductsByNameAsync(string search)` — filtered search
+- [x] `GetProductByIdAsync(int productId)` — single product lookup
+- [x] `CreateProductAsync(Product product)` — INSERT
+- [x] `UpdateProductAsync(Product product)` — UPDATE
+- [x] `DeleteProductAsync(int productId)` — DELETE
 
 ### CategoryService
-- [] `GetCategoriesAsync()` — SELECT * FROM categories
-- [] `GetCategoryByIdAsync(int categoryId)` — single category lookup
-- [] `CreateCategoryAsync(Category category)` — INSERT
-- [] `UpdateCategoryAsync(Category category)` — UPDATE
-- [] `DeleteCategoryAsync(int categoryId)` — DELETE
+- [x] `GetCategoriesAsync()` — SELECT * FROM categories
+- [x] `GetCategoryByIdAsync(int categoryId)` — single category lookup
+- [x] `CreateCategoryAsync(Category category)` — INSERT
+- [x] `UpdateCategoryAsync(Category category)` — UPDATE
+- [x] `DeleteCategoryAsync(int categoryId)` — DELETE
 
 ### CustomerService
-- [] `GetCustomersAsync()` — SELECT * FROM customers
-- [] `GetCustomersByNameAsync(string search)` — filtered search
-- [] `GetCustomerByIdAsync(int customerId)` — single customer lookup
-- [] `CreateCustomerAsync(Customer customer)` — INSERT
-- [] `UpdateCustomerAsync(Customer customer)` — UPDATE
-- [] `DeleteCustomerAsync(int customerId)` — DELETE
+- [x] `GetCustomersAsync()` — SELECT * FROM customers
+- [x] `GetCustomersByNameAsync(string search)` — filtered search
+- [x] `GetCustomerByIdAsync(int customerId)` — single customer lookup
+- [x] `CreateCustomerAsync(Customer customer)` — INSERT
+- [x] `UpdateCustomerAsync(Customer customer)` — UPDATE
+- [x] `DeleteCustomerAsync(int customerId)` — DELETE
 
 ### OrderService
-- [] `GetOrdersAsync()` — SELECT * FROM orders
-- [] `GetOrderByIdAsync(int orderId)` — single order lookup
-- [] `CreateOrderAsync(Order order)` — INSERT into orders + return new ID
-- [] `GetOrderDetailsAsync(int orderId)` — join orders + sales
+- [x] `GetOrdersAsync()` — SELECT * FROM orders
+- [x] `GetOrderByIdAsync(int orderId)` — single order lookup
+- [x] `CreateOrderAsync(Order order)` — INSERT into orders + return new ID
+- [x] `GetOrderDetailsAsync(int orderId)` — join orders + sales
 
 ### SalesService
-- [] `GetSalesAsync()` — SELECT * FROM sales
-- [] `GetSalesByOrderIdAsync(int orderId)` — filtered sales
-- [] `GetSalesByProductAsync(string productName)` — filtered sales
-- [] `CreateSalesFromOrderAsync(int orderId, List<Sale> sales)` — bulk insert
-- [] `GetSalesHistoryAsync(int productId, int days)` — date-filtered sales (days defaults to 30)
-- [] `UpdateProductQuantityAsync(int productId, int quantity)` — update stock
+- [x] `GetSalesAsync()` — SELECT * FROM sales
+- [x] `GetSalesByOrderIdAsync(int orderId)` — filtered sales
+- [x] `GetSalesByProductAsync(string productName)` — filtered sales
+- [x] `CreateSalesFromOrderAsync(int orderId, List<Sale> sales)` — bulk insert
+- [x] `GetSalesHistoryAsync(int productId, int days)` — date-filtered sales (days defaults to 30)
+- [x] `UpdateProductQuantityAsync(int productId, int quantity)` — update stock
 
 ### UserService
-- [] `GetUsersAsync()` — SELECT DISTINCT UserID, LoginName, FirstName, LastName FROM Users
-- [] `CreateUserAsync(string login, string password, string firstName, string lastName)` — call uspAddUser
-- [] `UpdateUserInfoAsync(int userId, string login, string firstName, string lastName)` — UPDATE Users
-- [] `UpdateUserPasswordAsync(int userId, string password)` — call uspUpdateUser
-- [] `DeleteUserAsync(int userId)` — DELETE FROM Users
-- [] `LoginAsync(string loginName, string password)` — call uspLogin
+- [x] `GetUsersAsync()` — SELECT DISTINCT UserID, LoginName, FirstName, LastName FROM Users
+- [x] `CreateUserAsync(string login, string password, string firstName, string lastName)` — call uspAddUser
+- [x] `UpdateUserInfoAsync(int userId, string login, string firstName, string lastName)` — UPDATE Users
+- [x] `UpdateUserPasswordAsync(int userId, string password)` — call uspUpdateUser
+- [x] `DeleteUserAsync(int userId)` — DELETE FROM Users
+- [x] `LoginAsync(string loginName, string password)` — call uspLogin
 
 ## Phase 5: Build ASP.NET Core API
 
 ### InventoryController
-- [] `GET /api/inventory` — list all products
-- [] `GET /api/inventory/{id}` — single product
-- [] `GET /api/inventory/search?q=` — search products
-- [] `POST /api/inventory` — create product
-- [] `PUT /api/inventory/{id}` — update product
-- [] `DELETE /api/inventory/{id}` — delete product
+- [x] `GET /api/inventory` — list all products
+- [x] `GET /api/inventory/{id}` — single product
+- [x] `GET /api/inventory/search?q=` — search products
+- [x] `POST /api/inventory` — create product
+- [x] `PUT /api/inventory/{id}` — update product
+- [x] `DELETE /api/inventory/{id}` — delete product
 
 ### CategoriesController
-- [] `GET /api/categories` — list all categories
-- [] `GET /api/categories/{id}` — single category
-- [] `POST /api/categories` — create category
-- [] `PUT /api/categories/{id}` — update category
-- [] `DELETE /api/categories/{id}` — delete category
+- [x] `GET /api/categories` — list all categories
+- [x] `GET /api/categories/{id}` — single category
+- [x] `POST /api/categories` — create category
+- [x] `PUT /api/categories/{id}` — update category
+- [x] `DELETE /api/categories/{id}` — delete category
 
 ### CustomersController
-- [] `GET /api/customers` — list all customers
-- [] `GET /api/customers/{id}` — single customer
-- [] `GET /api/customers/search?q=` — search customers
-- [] `POST /api/customers` — create customer
-- [] `PUT /api/customers/{id}` — update customer
-- [] `DELETE /api/customers/{id}` — delete customer
+- [x] `GET /api/customers` — list all customers
+- [x] `GET /api/customers/{id}` — single customer
+- [x] `GET /api/customers/search?q=` — search customers
+- [x] `POST /api/customers` — create customer
+- [x] `PUT /api/customers/{id}` — update customer
+- [x] `DELETE /api/customers/{id}` — delete customer
 
 ### OrdersController
-- [] `GET /api/orders` — list all orders
-- [] `GET /api/orders/{id}` — single order
-- [] `POST /api/orders` — create order (returns new OrderID)
-- [] `GET /api/orders/{id}/details` — order with line items
+- [x] `GET /api/orders` — list all orders
+- [x] `GET /api/orders/{id}` — single order
+- [x] `POST /api/orders` — create order (returns new OrderID)
+- [x] `GET /api/orders/{id}/details` — order with line items
 
 ### SalesController
-- [] `GET /api/sales` — list all sales
-- [] `GET /api/sales/order/{orderId}` — sales for an order
-- [] `GET /api/sales/product/{productName}` — sales for a product
-- [] `GET /api/sales/history?productId=&days=` — sales history (days defaults to 30)
-- [] `POST /api/sales` — bulk insert sales from order
-- [] `POST /api/sales/update-quantity` — update product quantity
+- [x] `GET /api/sales` — list all sales
+- [x] `GET /api/sales/order/{orderId}` — sales for an order
+- [x] `GET /api/sales/product/{productName}` — sales for a product
+- [x] `GET /api/sales/history?productId=&days=` — sales history (days defaults to 30)
+- [x] `POST /api/sales` — bulk insert sales from order
+- [x] `POST /api/sales/update-quantity` — update product quantity
 
 ### UsersController
-- [] `GET /api/users` — list all users
-- [] `POST /api/users/login` — authenticate (call uspLogin)
-- [] `POST /api/users` — create user (call uspAddUser)
-- [] `PUT /api/users/{id}` — update user info
-- [] `PUT /api/users/{id}/password` — update password (call uspUpdateUser)
-- [] `DELETE /api/users/{id}` — delete user
+- [x] `GET /api/users` — list all users
+- [x] `POST /api/users/login` — authenticate (call uspLogin)
+- [x] `POST /api/users` — create user (call uspAddUser)
+- [x] `PUT /api/users/{id}` — update user info
+- [x] `PUT /api/users/{id}/password` — update password (call uspUpdateUser)
+- [x] `DELETE /api/users/{id}` — delete user
 
 ### Health / Config
-- [] Add health check endpoint (`GET /health`)
-- [] Configure CORS for local development
-- [] Add API key or JWT auth (optional, for MCP access control)
+- [ ] Add health check endpoint (`GET /health`)
+- [x] Configure CORS for local development
+- [ ] Add API key or JWT auth (optional, for MCP access control)
 
 ## Phase 6: Update WinForms to Use Core Services
 
 ### General
-- [] Move all `SqlConnection` / `SqlCommand` logic out of forms into Core services
-- [] Replace inline SQL queries with service method calls
-- [] Remove `DataTable` direct database fills — use service return types
-- [] Keep form UI logic (button clicks, grid binding, validation) in WinForms
+- [x] Move all `SqlConnection` / `SqlCommand` logic out of forms into Core services
+- [x] Replace inline SQL queries with service method calls
+- [x] Remove `DataTable` direct database fills — use service return types
+- [x] Keep form UI logic (button clicks, grid binding, validation) in WinForms
 
 ### Forms to Refactor
-- [] `Login.cs` — call `UserService.LoginAsync()`
-- [] `Inventory.cs` — call `InventoryService`, `CategoryService`
-- [] `Categories.cs` — call `CategoryService`
-- [] `Customers.cs` — call `CustomerService`
-- [] `CreateOrders.cs` — call `CustomerService`, `InventoryService`, `OrderService`, `SalesService`
-- [] `ManageOrders.cs` — call `OrderService`, `SalesService`
-- [] `Users.cs` — call `UserService`
-- [] Add API project to solution build order (API depends on Core, WinForms depends on Core)
+- [x] `Login.cs` — call `UserService.LoginAsync()`
+- [x] `Inventory.cs` — call `InventoryService`, `CategoryService`
+- [x] `Categories.cs` — call `CategoryService`
+- [x] `Customers.cs` — call `CustomerService`
+- [x] `CreateOrders.cs` — call `CustomerService`, `InventoryService`, `OrderService`, `SalesService`
+- [x] `ManageOrders.cs` — call `OrderService`, `SalesService`
+- [x] `Users.cs` — call `UserService`
+- [x] Add API project to solution build order (API depends on Core, WinForms depends on Core)
 
 ## Phase 7: Configuration & Deployment
 
-- [] Move connection string to `appsettings.json` (API and WinForms)
-- [] Share connection string via Core project configuration
-- [] Add API project to solution build order (API depends on Core, WinForms depends on Core)
-- [] Configure Kestrel for API (default with Microsoft.NET.Sdk.Web)
-- [] Add launch settings for API (`launchSettings.json`)
-- [] Create `ai/mcp/order_tools.py` — `get_orders`, `get_order_details`
-- [] Create `ai/mcp/user_tools.py` — `get_users`, `login`
-- [] MCP calls API endpoints via HTTP (requests / httpx)
-- [] MCP returns structured JSON to AI agent
+- [x] Move connection string to `appsettings.json` (API and WinForms)
+- [x] Share connection string via Core project configuration
+- [x] Add API project to solution build order (API depends on Core, WinForms depends on Core)
+- [x] Configure Kestrel for API (default with Microsoft.NET.Sdk.Web)
+- [x] Add launch settings for API (`launchSettings.json`)
+- [ ] Create `ai/mcp/order_tools.py` — `get_orders`, `get_order_details`
+- [ ] Create `ai/mcp/user_tools.py` — `get_users`, `login`
+- [ ] MCP calls API endpoints via HTTP (requests / httpx)
+- [ ] MCP returns structured JSON to AI agent
 
 ## Notes
 
